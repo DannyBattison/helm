@@ -4,7 +4,7 @@
 [![codecov](https://codecov.io/gh/DannyBattison/helm/graph/badge.svg?token=XHW1TVGY1K)](https://codecov.io/gh/DannyBattison/helm)
 [![Latest release](https://img.shields.io/github/v/release/DannyBattison/helm?label=release)](https://github.com/DannyBattison/helm/releases/latest)
 [![Release date](https://img.shields.io/github/release-date/DannyBattison/helm?label=released)](https://github.com/DannyBattison/helm/releases/latest)
-[![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-%E2%98%95-yellow)](https://buymeacoffee.com/dannybattison)
+[![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-%E2%98%95-yellow)](https://buymeacoffee.com/capnhammered)
 
 Supervise many coding-agent sessions (Claude Code, Codex, and local Qwen models) across many GitHub repositories, from one window. Available as a desktop app, in your browser, and as a phone app.
 
@@ -84,4 +84,4 @@ Needs Node 22+, git, and a Claude login (or `ANTHROPIC_API_KEY`); Codex needs th
 
 ## Support
 
-If helm is useful to you, you can [buy me a coffee](https://buymeacoffee.com/dannybattison).
+If helm is useful to you, you can [buy me a coffee](https://buymeacoffee.com/capnhammered).
