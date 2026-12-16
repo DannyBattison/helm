@@ -79,7 +79,7 @@ export function RepoSettingsPane({ repoId }: { repoId: string | null }) {
     <H>Commits</H>
     <Row keys={['commitStyle']} title="Commit messages" desc="Plain leaves the wording to the agent. Conventional asks for “type(scope): summary”.">{sel('commitStyle', [{ value: 'plain', label: 'Plain' }, { value: 'conventional', label: 'Conventional commits' }])}</Row>
     <Row keys={['commitTrailer']} title="Session trailer" desc="Ends each commit message with a trailer naming the session.">{sw('commitTrailer')}</Row>
-    <Row keys={['commitAuthor']} title="Commits are credited to" desc="You with the agent as a co-author, or the agent alone.">{seg('commitAuthor', [{ value: 'coauthor', label: 'You and the agent' }, { value: 'sole', label: 'The agent' }])}</Row>
+    <Row keys={['commitAuthor']} title="Commits are credited to" desc="You with the agent as a co-author, the agent alone, or you alone.">{seg('commitAuthor', [{ value: 'you', label: 'You' }, { value: 'coauthor', label: 'You and the agent' }, { value: 'sole', label: 'The agent' }])}</Row>
     <Row keys={['autoPush']} title="Push after commits" desc="Pushes the session's branch to GitHub automatically.">{sw('autoPush')}</Row>
     {st.autoPush ? <Row keys={['pushWhen']} title="Push" desc="After every commit, or once when the session is ready for review.">{seg('pushWhen', [{ value: 'commit', label: 'After each commit' }, { value: 'ready', label: 'When ready' }])}</Row> : null}
 
