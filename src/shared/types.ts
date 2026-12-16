@@ -519,8 +519,8 @@ export interface Settings {
   autoPush: boolean;
   /** With auto push on: after every commit, or once when the session becomes ready for review. */
   pushWhen: 'commit' | 'ready';
-  /** Who the agent's commits are credited to: you, with Claude as a co-author, or Claude alone. */
-  commitAuthor: 'coauthor' | 'sole';
+  /** Who the agent's commits are credited to: you, with Claude as a co-author, Claude alone, or you alone with no credit to the agent. */
+  commitAuthor: 'coauthor' | 'sole' | 'you';
   worktreeRoot: string;
   /** Offer free agents (not tied to a repository) when starting a session. Existing ones keep working when off. */
   freeAgents: boolean;

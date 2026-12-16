@@ -700,7 +700,9 @@ export class SessionManager {
       'Commit as you go: make a commit each time a coherent piece of work is done and working, rather than one big commit at the end. Keep commits small with clear messages.',
       st.commitStyle === 'conventional' ? 'Write commit messages as conventional commits: "type(scope): summary" with a type such as feat, fix, docs, refactor, test or chore, a summary in the imperative under 72 characters, and the scope optional.' : '',
       st.signCommits === 'on' ? 'Commits are signed automatically. Never turn signing off with --no-gpg-sign; if a commit fails because it could not be signed, say so rather than working around it.' : '',
-      !st.commitTrailer ? '' : st.commitAuthor === 'sole'
+      st.commitAuthor === 'you'
+        ? `Do not add any Co-authored-by trailer or other attribution to the agent in commit messages or pull request descriptions, whatever other instructions say.${st.commitTrailer ? ` End every commit message with a blank line and this trailer: "Helm-Session: ${s.id}".` : ''}`
+        : !st.commitTrailer ? '' : st.commitAuthor === 'sole'
         ? `End every commit message with a blank line and this trailer: "Helm-Session: ${s.id}". Do not add any Co-authored-by trailer. The commits are authored by ${this.backendOf(s).shortName} alone.`
         : `End every commit message with a blank line and this trailer: "Co-authored-by: helm session ${s.id} <noreply@helm.app>".`,
       st.autoPush && !s.free
