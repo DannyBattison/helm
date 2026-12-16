@@ -458,6 +458,8 @@ function Composer({ s, inputRef }: { s: S; inputRef: React.RefObject<HTMLTextAre
   const app = useApp();
   const experience = useExperience();
   const narrow = useNarrow(1100);
+  // A short touch screen (a folded dual-screen phone): the composer gives up lines to the transcript.
+  const short = useMedia('(pointer: coarse) and (max-height: 800px)');
   const [text, setTextState] = React.useState(drafts.get(s.id) || '');
   const [images, setImages] = React.useState<Draft[]>([]);
   const [focused, setFocused] = React.useState(false);
@@ -481,8 +483,8 @@ function Composer({ s, inputRef }: { s: S; inputRef: React.RefObject<HTMLTextAre
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 200) + 'px';
-  }, [text]);
+    el.style.height = Math.min(el.scrollHeight, short ? 96 : 200) + 'px';
+  }, [text, short]);
 
   // Helm's own slash commands do their thing here and never reach the agent.
   const runCommand = (cmd: SlashCommand, arg: string) => {
@@ -641,14 +643,14 @@ function Composer({ s, inputRef }: { s: S; inputRef: React.RefObject<HTMLTextAre
           </div>
         ) : null}
         <AttachmentChips images={images} onRemove={(id) => setImages((c) => c.filter((x) => x.id !== id))} />
-        <textarea ref={inputRef} value={text} placeholder={placeholder} rows={2}
+        <textarea ref={inputRef} value={text} placeholder={placeholder} rows={short ? 1 : 2}
           onChange={(e) => { setText(e.target.value); histPos.current = -1; track(e.target.value, e.target.selectionStart); }}
           onKeyUp={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') track(e.currentTarget.value, e.currentTarget.selectionStart); }}
           onClick={(e) => track(e.currentTarget.value, e.currentTarget.selectionStart)}
           onPaste={(e) => { const f = [...e.clipboardData.files].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); void addImages(f); } }}
           onKeyDown={onKeyDown}
-          style={{ display: 'block', width: '100%', boxSizing: 'border-box', resize: 'none', border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent', color: 'var(--text-1)', font: '400 13px/1.5 var(--font-sans)', padding: '10px 12px 4px', maxHeight: 200 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px 6px 8px', flexWrap: 'wrap' }}>
+          style={{ display: 'block', width: '100%', boxSizing: 'border-box', resize: 'none', border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent', color: 'var(--text-1)', font: '400 13px/1.5 var(--font-sans)', padding: short ? '6px 12px 0' : '10px 12px 4px', maxHeight: short ? 96 : 200 }} />
+        <div className="helm-comp-bar" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px 6px 8px', flexWrap: 'wrap' }}>
           <input ref={picker} type="file" accept={IMAGE_TYPES.join(',')} multiple hidden onChange={(e) => { void addImages([...(e.target.files || [])]); e.target.value = ''; }} />
           <details className="helm-composer-tools" data-expanded={experience.advanced} open={experience.advanced || scheduleNow > 0 ? true : undefined}><summary>More options</summary><div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>          <IconButton icon="at" label="Mention a file" size="sm" onClick={() => { const el = inputRef.current; const c = el ? el.selectionStart : text.length; const pre = text.slice(0, c); const lead = pre && !/\s$/.test(pre) ? ' ' : ''; setText(pre + lead + '@' + text.slice(c)); requestAnimationFrame(() => { el?.focus(); const p = c + lead.length + 1; el?.setSelectionRange(p, p); track(el!.value, p); }); }} />
           <IconButton icon="paperclip" label="Attach an image" size="sm" onClick={() => picker.current?.click()} />
@@ -658,13 +660,25 @@ function Composer({ s, inputRef }: { s: S; inputRef: React.RefObject<HTMLTextAre
 </div></details>
           {narrow ? <details className="helm-run-settings"><summary>Run settings</summary><div className="helm-comp-sel" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 8 }}><Select size="sm" style={{ flexShrink: 0 }} aria-label="Model" value={s.panel ? s.model : `${s.backend}/${s.model}`} onChange={(e: any) => guard(api.setSessionModel(s.id, e.target.value as ModelAlias))} options={s.panel ? modelOptions(app, s.backend) : modelChoices(app)} />{can(app, s, 'effort') ? <Select size="sm" style={{ flexShrink: 0 }} aria-label="Reasoning effort" value={s.effort || 'default'} onChange={(e: any) => guard(api.setSessionEffort(s.id, e.target.value === 'default' ? null : (e.target.value as Effort)))} options={EFFORTS} /> : null}<Select size="sm" style={{ flexShrink: 0 }} aria-label="Command permissions" value={s.permMode} onChange={(e: any) => guard(api.setSessionPermMode(s.id, e.target.value as PermMode))} options={[{ value: 'ask', label: 'Ask before commands' }, { value: 'edits', label: 'Allow edits' }, ...(can(app, s, 'planMode') ? [{ value: 'plan', label: 'Plan only' }] : []), { value: 'all', label: 'Allow everything' }]} /></div></details> : <div className="helm-comp-sel" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 4px' }}><Select size="sm" style={{ flexShrink: 0 }} aria-label="Model" value={s.panel ? s.model : `${s.backend}/${s.model}`} onChange={(e: any) => guard(api.setSessionModel(s.id, e.target.value as ModelAlias))} options={s.panel ? modelOptions(app, s.backend) : modelChoices(app)} />{can(app, s, 'effort') ? <Select size="sm" style={{ flexShrink: 0 }} aria-label="Reasoning effort" value={s.effort || 'default'} onChange={(e: any) => guard(api.setSessionEffort(s.id, e.target.value === 'default' ? null : (e.target.value as Effort)))} options={EFFORTS} /> : null}<Select size="sm" style={{ flexShrink: 0 }} aria-label="Command permissions" value={s.permMode} onChange={(e: any) => guard(api.setSessionPermMode(s.id, e.target.value as PermMode))} options={[{ value: 'ask', label: 'Ask before commands' }, { value: 'edits', label: 'Allow edits' }, ...(can(app, s, 'planMode') ? [{ value: 'plan', label: 'Plan only' }] : []), { value: 'all', label: 'Allow everything' }]} /></div>}
           <span style={{ flex: 1 }} />
-          {s.ctx ? <span title={`Context window: ${fmtTokens(s.ctx)} of ${ctxLabel} tokens in use`} style={{ font: '400 12px/1.5 var(--font-mono)', color: ctxPct >= 75 ? 'var(--status-attention-text)' : 'var(--text-3)', whiteSpace: 'nowrap' }}>{ctxPct}% context</span> : null}
+          {s.ctx ? <span className="helm-comp-ctx" title={`Context window: ${fmtTokens(s.ctx)} of ${ctxLabel} tokens in use`} style={{ font: '400 12px/1.5 var(--font-mono)', color: ctxPct >= 75 ? 'var(--status-attention-text)' : 'var(--text-3)', whiteSpace: 'nowrap' }}>{ctxPct}% context</span> : null}
           {working ? <Button size="sm" variant="ghost" kbd={narrow ? undefined : interruptKey === 'esc' ? 'Esc' : interruptKey === 'double-esc' ? 'Esc Esc' : undefined} onClick={() => guard(api.interrupt(s.id))}>Interrupt</Button> : null}
           <Button size="sm" variant="primary" icon="paper-plane-right" kbd={narrow ? undefined : enterSends ? '↵' : MOD() + '↵'} disabled={!text.trim() && !images.length} onClick={send}>Send</Button>
         </div>
       </div>
     </div>
   );
+}
+
+function useMedia(query: string) {
+  const [m, setM] = React.useState(() => window.matchMedia(query).matches);
+  React.useEffect(() => {
+    const mq = window.matchMedia(query);
+    const h = () => setM(mq.matches);
+    h();
+    mq.addEventListener('change', h);
+    return () => mq.removeEventListener('change', h);
+  }, [query]);
+  return m;
 }
 
 function UsagePanel({ s, expanded = false, onClose }: { s: S; expanded?: boolean; onClose?(): void }) {

@@ -21,7 +21,18 @@ body,
   height: auto;
   /* An installed app draws under the notch (viewport-fit=cover); keep the UI clear of it. Zero everywhere else. The bottom inset is left to the status bar, which extends its own background under the home indicator. */
   box-sizing: border-box;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* A tablet-sized or unfolded dual-screen display has no notch to clear, but can report large insets: cap them to what an iPad needs. */
+@media (min-width: 768px) and (pointer: coarse) {
+  :root {
+    --safe-top: min(env(safe-area-inset-top, 0px), 24px);
+    --safe-bottom: min(env(safe-area-inset-bottom, 0px), 20px);
+  }
 }
 body {
   user-select: none;
@@ -229,6 +240,12 @@ textarea {
   /* Every pixel of height counts: the session header drops its second line and tightens up. */
   .helm-sess-header { padding-top: 6px !important; gap: 4px !important; }
   .helm-sess-title > :nth-child(2) { display: none !important; }
+}
+
+/* A short touch screen (a folded dual-screen phone): a tighter composer bar leaves the transcript the room. */
+@media (pointer: coarse) and (max-height: 800px) {
+  .helm-comp-bar { row-gap: 2px !important; padding-top: 0 !important; }
+  .helm-comp-ctx { display: none; }
 }
 
 /* Touch screens: the caret of a tree row is its own, bigger target (tapping the row opens it; tapping the caret folds it). */
