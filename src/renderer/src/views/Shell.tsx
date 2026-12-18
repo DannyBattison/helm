@@ -70,6 +70,12 @@ export function PlanMeters() {
   );
 }
 
+/** State that survives a restart. Storage may be unavailable (private mode), so it quietly falls back to memory. */
+function useStored<T>(key: string, init: T): [T, (v: T) => void] {
+  const [v, set] = React.useState<T>(() => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : init; } catch { return init; } });
+  return [v, (n) => { set(n); try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* storage unavailable */ } }];
+}
+
 /** `drawer`: shown over the content on a phone. It fills the drawer, has a close button, and cannot be resized or dragged. */
 export function Sidebar({ drawer = false }: { drawer?: boolean }) {
   const experience = useExperience();
@@ -78,7 +84,10 @@ export function Sidebar({ drawer = false }: { drawer?: boolean }) {
   const working = app.sessions.filter((s) => s.status === 'working').length;
   const paused = app.sessions.filter(isResumable).length;
   const route = useUI((u) => u.route);
-  const [closed, setClosed] = React.useState<Record<string, boolean>>({});
+  const [closed, setClosed] = useStored<Record<string, boolean>>('helm-sidebar-closed', {});
+  const [pinned, setPinned] = useStored<string[]>('helm-sidebar-pinned', []);
+  const [filter, setFilter] = React.useState('');
+  const q = filter.trim().toLowerCase();
   const [subsClosed, setSubsClosed] = React.useState<Record<string, boolean>>({});
   const [subsShown, setSubsShown] = React.useState<Record<string, boolean>>({});
   const [width, grip, resetWidth] = usePaneWidth('sidebar', 240, 180, 440);
@@ -120,6 +129,7 @@ export function Sidebar({ drawer = false }: { drawer?: boolean }) {
     const fail = (title: string) => (err: any) => toast({ tone: 'error', title, description: String(err?.message || err).replace(/^Error invoking remote method '\w+': Error: /, '') });
     setMenu({ x: e.clientX, y: e.clientY, items: [
       { label: 'New session', icon: 'plus', onClick: () => setUI({ newSession: { repoId: r.id } }) },
+      { label: pinned.includes(r.id) ? 'Unpin from top' : 'Pin to top', icon: 'push-pin', onClick: () => setPinned(pinned.includes(r.id) ? pinned.filter((x) => x !== r.id) : [...pinned, r.id]) },
       { label: 'History', icon: 'git-commit', separator: true, onClick: () => go({ screen: 'repo', id: r.id, tab: 'history' }) },
       { label: 'Code', icon: 'code', onClick: () => go({ screen: 'repo', id: r.id, tab: 'code' }) },
       { label: 'Actions', icon: 'lightning', onClick: () => go({ screen: 'repo', id: r.id, tab: 'actions' }) },
@@ -165,6 +175,10 @@ export function Sidebar({ drawer = false }: { drawer?: boolean }) {
     }
   });
   const line = (id: string): React.CSSProperties => (over?.key === id ? { boxShadow: over.pos === 'before' ? 'inset 0 2px 0 var(--accent)' : 'inset 0 -2px 0 var(--accent)', borderRadius: 3 } : {});
+  // Collapse or expand every repository and organisation at once. The keys are those `closed` uses below.
+  const treeKeys = () => [...visibleRepos(app).map((r) => r.id), '@free', ...visibleRepos(app).map((r) => 'owner:' + r.owner)];
+  const everyClosed = () => visibleRepos(app).every((r) => closed[r.id] ?? !app.sessions.some((s) => s.repoId === r.id && !s.archivedAt));
+  const toggleAll = () => { const shut = !everyClosed(); setClosed(Object.fromEntries(treeKeys().map((k) => [k, shut && !k.startsWith('owner:')]))); };
   const subStatus = (st: string) => (st === 'working' ? 'working' : st === 'failed' ? 'error' : 'idle');
   return (
     <aside className={drawer ? "helm-drawer" : undefined} style={{ position: 'relative', width: drawer ? '100%' : width, flex: 'none', display: 'flex', flexDirection: 'column', background: 'var(--bg-sidebar)', borderRight: '1px solid var(--border)' }}>
@@ -184,17 +198,33 @@ export function Sidebar({ drawer = false }: { drawer?: boolean }) {
 {experience.reports || allNav ? <TreeItem icon="chart-line-up" label="Reports" selected={route.screen === 'reports'} onClick={() => go({ screen: 'reports' })} /> : null}
 {experience.activity || allNav ? <TreeItem icon="archive" label="Archive" selected={route.screen === 'archive'} onClick={() => go({ screen: 'archive' })} trailing={archivedCount ? <span style={{ font: '400 12px/1.5 var(--font-mono)', color: 'var(--text-3)' }}>{archivedCount}</span> : null} /> : null}
         {!experience.advanced ? <TreeItem icon="list" label={allNav ? 'Use reduced navigation' : 'Show all navigation'} onClick={() => setAllNav(!allNav)} /> : null}
-        <SectionLabel action={<><IconButton icon="archive" label={showArchived ? 'Hide archived sessions' : 'Show archived sessions'} size="sm" active={showArchived} onClick={toggleArchived} /><Hint id="add-repo" side="right" title="Add a repository" text="Start here: pick a GitHub repository for agents to work in."><IconButton icon="plus" label="Add repository" size="sm" onClick={() => setUI({ adding: true })} /></Hint></>}>Repositories</SectionLabel>
+        <SectionLabel action={<>{visibleRepos(app).length > 1 ? <IconButton icon={everyClosed() ? 'arrows-out-line-vertical' : 'arrows-in-line-vertical'} label={everyClosed() ? 'Expand all repositories' : 'Collapse all repositories'} size="sm" onClick={toggleAll} /> : null}<IconButton icon="archive" label={showArchived ? 'Hide archived sessions' : 'Show archived sessions'} size="sm" active={showArchived} onClick={toggleArchived} /><Hint id="add-repo" side="right" title="Add a repository" text="Start here: pick a GitHub repository for agents to work in."><IconButton icon="plus" label="Add repository" size="sm" onClick={() => setUI({ adding: true })} /></Hint></>}>Repositories</SectionLabel>
+        {visibleRepos(app).length >= 6 ? (
+          <div style={{ padding: '0 4px 4px', position: 'relative' }}>
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} placeholder="Filter repositories and sessions" aria-label="Filter the sidebar"
+              style={{ boxSizing: 'border-box', width: '100%', height: 26, padding: '0 24px 0 8px', border: 'none', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)', boxShadow: 'inset 0 0 0 1px var(--border)', color: 'var(--text-1)', font: '400 12px/1.5 var(--font-sans)', outline: 'none' }} />
+            {filter ? <span style={{ position: 'absolute', right: 6, top: -1 }}><IconButton icon="x" label="Clear filter" size="sm" onClick={() => setFilter('')} /></span> : null}
+          </div>
+        ) : null}
         {visibleRepos(app).length === 0 ? <div style={{ padding: '4px 10px 6px', font: '400 12px/1.5 var(--font-sans)', color: 'var(--text-3)' }}>No repositories yet. Use + to add one from GitHub.</div> : null}
         {(() => {
         // With repositories from more than one organisation, each organisation is a level of its own above its repositories.
-        const entries = reposWithSessions(app, showArchived);
-        const owners = [...new Set(entries.filter((e) => !isFreeGroup(e.repo)).map((e) => e.repo.owner))];
+        const all = reposWithSessions(app, showArchived);
+        // A filter keeps the repositories whose name matches (with all their sessions) and those with a matching session (with only those).
+        const entries = !q ? all : all.flatMap((e) => {
+          if (`${e.repo.id} ${isFreeGroup(e.repo) ? 'free agents' : ''}`.toLowerCase().includes(q)) return [e];
+          const hit = e.sessions.filter((s) => sessionTitle(s).toLowerCase().includes(q));
+          return hit.length ? [{ ...e, sessions: hit }] : [];
+        });
+        if (q && !entries.length) return <div style={{ padding: '4px 10px 6px', font: '400 12px/1.5 var(--font-sans)', color: 'var(--text-3)' }}>Nothing matches “{filter.trim()}”.</div>;
+        const pins = entries.filter((e) => !isFreeGroup(e.repo) && pinned.includes(e.repo.id));
+        const rest = entries.filter((e) => !pins.includes(e));
+        const owners = [...new Set(rest.filter((e) => !isFreeGroup(e.repo)).map((e) => e.repo.owner))];
         const grouped = owners.length > 1;
         const renderRepo = ({ repo: r, sessions }: (typeof entries)[number], g: number) => {
           const live = sessions.filter((s) => !s.archivedAt).length;
           const empty = live === 0 && !extList(r.id).length;
-          const open = closed[r.id] === undefined ? !empty : !closed[r.id];
+          const open = q ? true : closed[r.id] === undefined ? !empty : !closed[r.id];
           return (
             <div key={r.id} {...target('repo', r.id)} style={line(r.id)}>
               <div {...(isFreeGroup(r) ? {} : dnd('repo', r.id))} {...(isFreeGroup(r) ? {} : menuProps((e) => repoMenu(e, r)))}>
@@ -254,13 +284,19 @@ export function Sidebar({ drawer = false }: { drawer?: boolean }) {
             </div>
           );
         };
-        if (!grouped) return entries.map((e) => renderRepo(e, 0));
+        const pinnedBlock = pins.length ? <>
+          <div style={{ padding: '6px 10px 2px', font: '500 11px/1.5 var(--font-sans)', letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: 'var(--text-3)' }}>Pinned</div>
+          {pins.map((e) => renderRepo(e, 0))}
+          <div style={{ padding: '6px 10px 2px', font: '500 11px/1.5 var(--font-sans)', letterSpacing: 'var(--tracking-label)', textTransform: 'uppercase', color: 'var(--text-3)' }}>All</div>
+        </> : null;
+        if (!grouped) return <>{pinnedBlock}{rest.map((e) => renderRepo(e, 0))}</>;
         return <>
-          {entries.filter((e) => isFreeGroup(e.repo)).map((e) => renderRepo(e, 0))}
+          {rest.filter((e) => isFreeGroup(e.repo)).map((e) => renderRepo(e, 0))}
+          {pinnedBlock}
           {owners.map((o) => {
             const key = 'owner:' + o;
-            const open = !closed[key];
-            const mine = entries.filter((e) => !isFreeGroup(e.repo) && e.repo.owner === o);
+            const open = q ? true : !closed[key];
+            const mine = rest.filter((e) => !isFreeGroup(e.repo) && e.repo.owner === o);
             return (
               <div key={key}>
                 <TreeItem icon="buildings" label={o} expandable expanded={open} onToggle={() => setClosed({ ...closed, [key]: open })} onClick={() => setClosed({ ...closed, [key]: open })} meta={mine.reduce((n, e) => n + e.sessions.filter((s) => !s.archivedAt).length, 0) || null} />
